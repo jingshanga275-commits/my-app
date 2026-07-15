@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>モダン天気予報 App</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#4a90e2">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', sans-serif;
+        }
+        body {
+            background: linear-gradient(180deg, #4a90e2 0%, #9013fe 100%);
+            min-height: 100vh;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            touch-action: manipulation;
+        }
+        .app-container {
+            width: 100%;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .search-box {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+        }
+        .search-box input {
+            flex: 1;
+            padding: 12px 16px;
+            border: none;
+            border-radius: 25px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 16px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        .search-box input::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+        .search-box input:focus {
+            outline: none;
+            background: rgba(255, 255, 255, 0.3);
+        }
+        .search-box button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            background: white;
+            color: #4a90e2;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .search-box button:active {
+            transform: scale(0.98);
+        }
+        .weather-card {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border-radius: 30px;
+            padding: 30px;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .city-name {
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        .date {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 20px;
+        }
+        .weather-icon {
+            font-size: 72px;
+            margin: 10px 0;
+        }
+        .temp {
+            font-size: 64px;
+            font-weight: 200;
+            margin-bottom: 5px;
+        }
+        .condition {
+            font-size: 20px;
+            font-weight: 500;
+            margin-bottom: 20px;
+        }
+        .details {
+            display: flex;
+            justify-content: space-around;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            padding-top: 20px;
+        }
+        .detail-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .detail-label {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+        .detail-value {
+            font-size: 16px;
+            font-weight: bold;
+        }
+        .forecast-container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border-radius: 30px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .forecast-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            padding-left: 5px;
+        }
+        .forecast-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 5px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .forecast-row:last-child {
+            border-bottom: none;
+        }
+        .forecast-day {
+            flex: 1;
+            font-size: 16px;
+        }
+        .forecast-icon {
+            font-size: 24px;
+            text-align: center;
+            flex: 1;
+        }
+        .forecast-temp {
+            flex: 1;
+            text-align: right;
+            font-size: 16px;
+        }
+        .loading {
+            font-size: 18px;
+            text-align: center;
+            padding: 40px;
+            color: rgba(255, 255, 255, 0.8);
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="search-box">
+        <input type="text" id="city-input" placeholder="都市名を入力 (例: 東京, 松戸)" value="東京">
+        <button id="search-btn">検索</button>
+    </div>
+
+    <div id="weather-content">
+        <div class="loading">データを読み込み中...</div>
+    </div>
+</div>
+
+<script>
+    function getWeatherInfo(code) {
+        const mapping = {
+            0: { text: "快晴", icon: "☀️" },
+            1: { text: "晴れ", icon: "🌤️" },
+            2: { text: "一部曇", icon: "⛅" },
+            3: { text: "曇り", icon: "☁️" },
+            45: { text: "霧", icon: "🌫️" },
+            48: { text: "沈着霧", icon: "🌫️" },
+            51: { text: "軽度の霧雨", icon: "🌦️" },
+            53: { text: "中程度の霧雨", icon: "🌦️" },
+            55: { text: "重度の霧雨", icon: "🌦️" },
+            61: { text: "小雨", icon: "🌧️" },
+            63: { text: "雨", icon: "🌧️" },
+            65: { text: "大雨", icon: "🌧️" },
+            71: { text: "小雪", icon: "❄️" },
+            73: { text: "雪", icon: "❄️" },
+            75: { text: "大雪", icon: "❄️" },
+            80: { text: "わずかなにわか雨", icon: "🌦️" },
+            81: { text: "にわか雨", icon: "🌧️" },
+            82: { text: "激しいにわか雨", icon: "⛈️" },
+            95: { text: "雷雨", icon: "⛈️" }
+        };
+        return mapping[code] || { text: "曇りがち", icon: "☁️" };
+    }
+
+    async function fetchWeather(cityName) {
+        const contentEl = document.getElementById("weather-content");
+        contentEl.innerHTML = '<div class="loading">データを検索中...</div>';
+
+        try {
+            const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1&language=ja&format=json`;
+            const geoRes = await fetch(geoUrl);
+            const geoData = await geoRes.json();
+
+            if (!geoData.results || geoData.results.length === 0) {
+                contentEl.innerHTML = '<div class="loading">都市が見つかりませんでした。別の名前を試してください。</div>';
+                return;
+            }
+
+            const location = geoData.results[0];
+            const lat = location.latitude;
+            const lon = location.longitude;
+            const displayName = location.name;
+
+            const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`;
+            const weatherRes = await fetch(weatherUrl);
+            const weatherData = await weatherRes.json();
+
+            renderWeather(displayName, weatherData);
+
+        } catch (error) {
+            console.error(error);
+            contentEl.innerHTML = '<div class="loading">データの取得に失敗しました。接続を確認してください。</div>';
+        }
+    }
+
+    function renderWeather(cityName, data) {
+        const current = data.current;
+        const daily = data.daily;
+        const weatherInfo = getWeatherInfo(current.weather_code);
+        
+        const today = new Date();
+        const dateStr = `${today.getMonth() + 1}月${today.getDate()}日`;
+
+        let forecastHtml = '';
+        for(let i = 1; i < 5; i++) {
+            const fDate = new Date();
+            fDate.setDate(today.getDate() + i);
+            const dayName = ["日", "月", "火", "水", "木", "金", "土"][fDate.getDay()];
+            const fInfo = getWeatherInfo(daily.weather_code[i]);
+            const maxTemp = Math.round(daily.temperature_2m_max[i]);
+            const minTemp = Math.round(daily.temperature_2m_min[i]);
+
+            forecastHtml += `
+                <div class="forecast-row">
+                    <div class="forecast-day">${fDate.getMonth() + 1}/${fDate.getDate()}(${dayName})</div>
+                    <div class="forecast-icon">${fInfo.icon}</div>
+                    <div class="forecast-temp">${maxTemp}° / ${minTemp}°</div>
+                </div>
+            `;
+        }
+
+        const contentEl = document.getElementById("weather-content");
+        contentEl.innerHTML = `
+            <div class="weather-card">
+                <div class="city-name">${cityName}</div>
+                <div class="date">${dateStr} の天気</div>
+                <div class="weather-icon">${weatherInfo.icon}</div>
+                <div class="temp">${Math.round(current.temperature_2m)}°C</div>
+                <div class="condition">${weatherInfo.text}</div>
+                
+                <div class="details">
+                    <div class="detail-item">
+                        <div class="detail-label">体感温度</div>
+                        <div class="detail-value">${Math.round(current.apparent_temperature)}°</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">湿度</div>
+                        <div class="detail-value">${current.relative_humidity_2m}%</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">風速</div>
+                        <div class="detail-value">${current.wind_speed_10m} m/s</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="forecast-container">
+                <div class="forecast-title">今後の天気予報</div>
+                ${forecastHtml}
+            </div>
+        `;
+    }
+
+    document.getElementById("search-btn").addEventListener("click", () => {
+        const city = document.getElementById("city-input").value.trim();
+        if (city) fetchWeather(city);
+    });
+
+    document.getElementById("city-input").addEventListener("keypress", (e) => {
+        if (e.key === "Enter") {
+            const city = document.getElementById("city-input").value.trim();
+            if (city) fetchWeather(city);
+        }
+    });
+
+    fetchWeather("東京");
+
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js').then(reg => {
+                console.log('Service Worker registered successfully.', reg.scope);
+            }).catch(err => {
+                console.log('Service Worker registration failed.', err);
+            });
+        });
+    }
+</script>
+</body>
+</html>
